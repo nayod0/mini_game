@@ -1,0 +1,1153 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>คนไม่ใช่หุ่นยนต์ — เกมเขียนคำสั่ง</title>
+<style>
+  :root{
+    --grid: 5;
+    --cell: 110px;
+
+    --bg-1:#f5f7fb;
+    --bg-2:#eef2ff;
+    --ink:#1a2238;
+    --ink-2:#475279;
+    --muted:#7a86ad;
+    --line:#e2e8f5;
+    --line-2:#cdd6ee;
+    --panel:#ffffff;
+
+    --board-1:#fafcff;
+    --board-2:#eef3ff;
+    --board-line:#dbe4f7;
+
+    --primary:#5b6cff;
+    --primary-2:#7a8aff;
+    --success:#22c55e;
+    --warn:#f59e0b;
+    --danger:#ef4444;
+
+    --gold-1:#ffe27a;
+    --gold-2:#ffb930;
+    --gold-3:#a36b0c;
+
+    --robot-1:#7c8cff;
+    --robot-2:#4b5fe0;
+    --robot-dark:#1f2547;
+
+    --shadow-1: 0 1px 2px #1a223812, 0 6px 18px #1a22380f;
+    --shadow-2: 0 8px 30px #1a22381a;
+    --shadow-3: 0 18px 50px #1a223826;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    font-family: "Inter", "Segoe UI", Tahoma, "Sarabun", "Noto Sans Thai", system-ui, sans-serif;
+    color:var(--ink);
+    background:
+      radial-gradient(1000px 600px at 90% -10%, #d6e0ff 0%, transparent 60%),
+      radial-gradient(800px 500px at -5% 110%, #ffe9c7 0%, transparent 60%),
+      linear-gradient(180deg, var(--bg-1), var(--bg-2));
+    min-height:100%;
+    overflow-x:hidden;
+  }
+  header{
+    display:flex; align-items:center; gap:14px; flex-wrap:wrap;
+    padding:14px 26px;
+    background: #ffffffbf;
+    backdrop-filter: blur(10px);
+    border-bottom:1px solid var(--line);
+    position:sticky; top:0; z-index:5;
+  }
+  .brand{display:flex; align-items:center; gap:10px}
+  .brand .logo{
+    width:38px;height:38px;border-radius:11px;
+    background: linear-gradient(135deg,#7c8cff,#5b6cff);
+    color:#fff; display:grid; place-items:center;
+    font-size:20px; box-shadow: var(--shadow-1);
+  }
+  .brand h1{margin:0; font-size:18px; letter-spacing:.2px}
+  .brand .sub{color:var(--muted); font-size:12px; margin-top:2px}
+  .spacer{flex:1}
+  .controls{display:flex; gap:10px; align-items:center; flex-wrap:wrap}
+
+  .seg{display:inline-flex; background:#f1f4ff; border:1px solid var(--line); border-radius:12px; padding:3px; gap:2px}
+  .seg button{
+    background:transparent; color:var(--ink-2); border:0; padding:8px 14px; cursor:pointer;
+    font-size:13px; border-radius:9px; font-weight:600;
+  }
+  .seg button.active{background:#fff; color:var(--primary); box-shadow: var(--shadow-1)}
+  .btn{
+    background:#fff; color:var(--ink); border:1px solid var(--line);
+    border-radius:11px; padding:10px 16px; cursor:pointer; font-size:14px;
+    font-weight:600; box-shadow: var(--shadow-1);
+    display:inline-flex; align-items:center; gap:8px;
+  }
+  .btn:hover{ transform: translateY(-1px); transition: transform .12s ease; }
+  .btn.primary{ background: linear-gradient(180deg, var(--primary-2), var(--primary)); color:#fff; border-color: transparent;}
+  .btn.success{ background: linear-gradient(180deg, #34d399, var(--success)); color:#fff; border-color: transparent;}
+  .btn:disabled{opacity:.5; cursor:not-allowed; transform:none}
+
+  /* layout: full viewport */
+  main{
+    display:grid;
+    grid-template-columns: minmax(560px, 1fr) minmax(440px, 1fr);
+    gap:22px;
+    padding: 18px 26px 26px;
+    height: calc(100vh - 70px);
+    max-height: calc(100vh - 70px);
+  }
+  @media (max-width: 1100px){
+    main{ grid-template-columns:1fr; height:auto; max-height:none; }
+  }
+
+  .panel{
+    background: var(--panel);
+    border:1px solid var(--line);
+    border-radius:20px;
+    padding:18px;
+    box-shadow: var(--shadow-2);
+    display:flex; flex-direction:column;
+    min-height: 0;
+  }
+  .panel h2{
+    margin: 0 4px 12px;
+    font-size:13px; color:var(--ink-2);
+    letter-spacing:.6px; text-transform:uppercase;
+    display:flex; align-items:center; gap:8px;
+  }
+  .panel h2::before{content:""; width:4px; height:16px; background:var(--primary); border-radius:3px}
+  .panel .hint{color:var(--muted); font-size:12px}
+
+  /* ---- MAP ---- */
+  .mapWrap{
+    flex:1; display:flex; flex-direction:column; align-items:center; gap:14px;
+    min-height:0; justify-content:center;
+  }
+  .board{
+    position:relative;
+    width: calc(var(--cell) * var(--grid));
+    height: calc(var(--cell) * var(--grid));
+    background: linear-gradient(180deg, var(--board-1), var(--board-2));
+    border-radius:22px;
+    border:1px solid var(--line);
+    box-shadow:
+      inset 0 0 0 6px #ffffff,
+      inset 0 0 0 7px var(--line-2),
+      var(--shadow-3);
+    overflow:hidden;
+  }
+  .grid{
+    position:absolute; inset:8px;
+    display:grid;
+    grid-template-columns: repeat(var(--grid), 1fr);
+    grid-template-rows: repeat(var(--grid), 1fr);
+    border-radius:14px; overflow:hidden;
+    background:
+      linear-gradient(var(--board-line) 1px, transparent 1px) 0 0 / calc(100%/var(--grid)) calc(100%/var(--grid)),
+      linear-gradient(90deg, var(--board-line) 1px, transparent 1px) 0 0 / calc(100%/var(--grid)) calc(100%/var(--grid));
+  }
+  .cell{
+    position:relative;
+  }
+  .cell.alt{ background:#ffffff80 }
+  .cell .coord{
+    position:absolute; left:6px; top:4px;
+    font-size:10px; color:#a4afd1; font-weight:600;
+  }
+
+  .obstacle{
+    position:absolute; left:10%; top:10%; width:80%; height:80%;
+    background:
+      repeating-linear-gradient(45deg, #c7cee3 0 8px, #aab4d3 8px 16px);
+    border-radius:12px;
+    border:1px solid #8b97bc;
+    box-shadow: inset 0 -4px 0 #00000018, 0 4px 8px #1a223818;
+  }
+
+  .coin{
+    position:absolute; left:50%; top:50%;
+    width: calc(var(--cell) * 0.5); height: calc(var(--cell) * 0.5);
+    transform: translate(-50%,-50%);
+    border-radius:50%;
+    background:
+      radial-gradient(circle at 35% 30%, #fff5b8 0%, var(--gold-1) 40%, var(--gold-2) 75%, #b07300 100%);
+    box-shadow:
+      0 0 0 3px #ffffff,
+      0 0 22px #ffb93088,
+      inset 0 -4px 0 #00000022;
+    animation: bob 1.4s ease-in-out infinite;
+  }
+  .coin::after{
+    content:"$"; position:absolute; inset:0; display:grid; place-items:center;
+    color:var(--gold-3); font-weight:900;
+    font-size: calc(var(--cell) * 0.24);
+    text-shadow: 0 1px 0 #ffffffaa;
+  }
+  @keyframes bob{
+    0%,100%{transform: translate(-50%, -54%)}
+    50%{transform: translate(-50%, -46%)}
+  }
+
+  /* ---- FUTURISTIC CAR (top-down view) ---- */
+  /* Front = top of frame. Rotate whole element to face other directions. */
+  .robot{
+    position:absolute;
+    width: calc(var(--cell) * 0.78);
+    height: calc(var(--cell) * 0.92);   /* longer than wide → reads as a car */
+    left:0; top:0;
+    transform-origin: center;
+    transform: translate(0,0) rotate(0deg);
+    transition: transform .35s cubic-bezier(.5,.1,.3,1);
+    will-change: transform;
+    pointer-events:none;
+    filter: drop-shadow(0 8px 14px #1a223840);
+  }
+  /* Soft ground shadow */
+  .robot .shadow{
+    position:absolute; left:6%; right:6%; bottom:-6%;
+    height:10%; background:#1a223855; border-radius:50%;
+    filter: blur(4px);
+    z-index:0;
+  }
+  /* Car body — sleek silhouette with pointed front */
+  .robot .body{
+    position:absolute; inset: 4% 6% 6% 6%;
+    background:
+      linear-gradient(180deg,
+        #e94560 0%,
+        #d63a4f 25%,
+        #c12c44 65%,
+        #8c1a30 100%);
+    /* asymmetric radius: front (top) sharper/pointed, back (bottom) rounded */
+    border-radius: 46% 46% 22% 22% / 30% 30% 18% 18%;
+    border:1.5px solid #ffffffcc;
+    box-shadow:
+      inset 0 -8px 0 #00000033,
+      inset 0 4px 0 #ffffff44,
+      inset 0 0 0 1px #ffffff22;
+    z-index:1;
+  }
+  /* Front bumper accent (chevron / aero splitter) */
+  .robot .nose{
+    position:absolute; left:18%; right:18%; top:2%;
+    height:7%;
+    background: linear-gradient(180deg, #1a223f, #0e152c);
+    border-radius: 50% 50% 8px 8px / 100% 100% 8px 8px;
+    border:1px solid #ffffff55;
+    z-index:2;
+  }
+  /* Headlights — bright, on the FRONT (top) */
+  .robot .headlight{
+    position:absolute; top:8%;
+    width:14%; height:6%;
+    background: radial-gradient(ellipse at center, #ffffff 0%, #fff8c2 40%, #ffe27a 70%, #ffe27a00 100%);
+    border-radius:50%;
+    box-shadow: 0 0 10px #fff5a8, 0 0 18px #ffe27a99;
+    z-index:3;
+  }
+  .robot .headlight.l{ left:14% }
+  .robot .headlight.r{ right:14% }
+  /* Front-light glow beam */
+  .robot .beam{
+    position:absolute; left:50%; top:-22%;
+    transform: translateX(-50%);
+    width:90%; height:30%;
+    background:
+      radial-gradient(ellipse at 50% 100%, #fff8c266 0%, #ffe27a22 40%, transparent 70%);
+    pointer-events:none;
+    z-index:0;
+  }
+  /* Windshield / cockpit canopy */
+  .robot .windshield{
+    position:absolute; left:18%; right:18%; top:24%; height:30%;
+    background:
+      linear-gradient(180deg, #7dd3fc 0%, #38bdf8 40%, #0ea5e9 100%);
+    border-radius: 40% 40% 30% 30% / 60% 60% 30% 30%;
+    border:1.5px solid #ffffffcc;
+    box-shadow:
+      inset 0 4px 8px #ffffff88,
+      inset 0 -4px 6px #00000033;
+    z-index:2;
+  }
+  .robot .windshield::after{
+    content:""; position:absolute; left:18%; top:18%;
+    width:30%; height:25%;
+    background: linear-gradient(135deg, #ffffffcc, #ffffff22);
+    border-radius:50%;
+    filter: blur(1px);
+  }
+  /* Roof / spoiler stripe down the middle */
+  .robot .stripe{
+    position:absolute; left:46%; right:46%; top:56%; bottom:18%;
+    background: linear-gradient(180deg, #ffffff55, #ffffff10);
+    border-radius:2px;
+    z-index:2;
+  }
+  /* Rear spoiler wing */
+  .robot .spoiler{
+    position:absolute; left:14%; right:14%; bottom:6%;
+    height:6%;
+    background: linear-gradient(180deg, #1a223f, #0e152c);
+    border-radius: 6px 6px 12px 12px / 6px 6px 60% 60%;
+    border:1px solid #ffffff55;
+    z-index:3;
+  }
+  /* Tail lights — RED, on the BACK (bottom) */
+  .robot .taillight{
+    position:absolute; bottom:14%;
+    width:18%; height:4%;
+    background: linear-gradient(180deg, #fecaca, #ef4444 50%, #991b1b);
+    border-radius:3px;
+    box-shadow: 0 0 8px #ef4444aa;
+    z-index:3;
+  }
+  .robot .taillight.l{ left:10% }
+  .robot .taillight.r{ right:10% }
+  /* Exhaust glow at the rear */
+  .robot .exhaust{
+    position:absolute; left:50%; bottom:-10%;
+    transform: translateX(-50%);
+    width:34%; height:14%;
+    background: radial-gradient(ellipse at 50% 0%,
+      #60a5fa99 0%, #3b82f655 40%, transparent 70%);
+    pointer-events:none;
+    z-index:0;
+    opacity:.7;
+  }
+  /* Wheels (side panels) */
+  .robot .wheel{
+    position:absolute;
+    width:8%; height:16%;
+    background: linear-gradient(180deg, #1a1a1a, #0a0a0a);
+    border-radius:4px;
+    border:1px solid #ffffff44;
+    z-index:1;
+  }
+  .robot .wheel.fl{ left:-1%; top:18% }
+  .robot .wheel.fr{ right:-1%; top:18% }
+  .robot .wheel.bl{ left:-1%; bottom:14% }
+  .robot .wheel.br{ right:-1%; bottom:14% }
+
+  /* Big gold direction arrow on the nose — unmistakable front indicator */
+  .robot .arrow{
+    position:absolute;
+    left:50%; top:-12%;
+    transform: translateX(-50%);
+    width: 44%; height: auto;
+    z-index: 6;
+    pointer-events:none;
+    filter:
+      drop-shadow(0 3px 5px #00000077)
+      drop-shadow(0 0 10px #ffd24aaa);
+    animation: arrowPulse 2.2s ease-in-out infinite;
+  }
+  @keyframes arrowPulse{
+    0%,100%{ filter: drop-shadow(0 3px 5px #00000077) drop-shadow(0 0 8px #ffd24a99); }
+    50%    { filter: drop-shadow(0 3px 5px #00000077) drop-shadow(0 0 16px #ffd24aff); }
+  }
+
+  /* Driving animation: subtle hop + spinning-wheel stripes */
+  .robot.walking .body{ animation: rumble .18s ease-in-out infinite; }
+  .robot.walking .wheel{ animation: spin .18s linear infinite; }
+  .robot.walking .exhaust{ animation: exhaust .25s ease-in-out infinite; opacity:1; }
+  @keyframes rumble { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-1px)} }
+  @keyframes spin {
+    0%{ background-position: 0 0; }
+    100%{ background-position: 0 -10px; }
+  }
+  @keyframes exhaust {
+    0%,100%{ transform: translateX(-50%) scale(1); opacity:.9 }
+    50%{ transform: translateX(-50%) scale(1.2); opacity:.6 }
+  }
+
+  /* Trail dot */
+  .trail{
+    position:absolute; width:14px; height:14px; border-radius:50%;
+    background: radial-gradient(circle, #7c8cffaa 0%, #7c8cff00 70%);
+    pointer-events:none;
+    animation: fade 1s forwards;
+  }
+  @keyframes fade { to{ opacity:0; transform: scale(.4) } }
+
+  /* Toast/celebrate over the board */
+  .toast{
+    position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+    background:#ffffff; border:1px solid var(--line);
+    padding:18px 26px;
+    border-radius:18px; font-size:14px; text-align:center;
+    box-shadow: var(--shadow-3);
+    animation: pop .25s ease;
+    min-width: 220px;
+    color: var(--ink-2);
+  }
+  .toast b{display:block; font-size:24px; margin-bottom:4px; color:var(--ink)}
+  .toast.win{ border-color:#bbf7d0; background:linear-gradient(180deg,#f0fdf4,#fff); }
+  .toast.win b{color:#16a34a}
+  .toast.lose{ border-color:#fecaca; background:linear-gradient(180deg,#fef2f2,#fff); }
+  .toast.lose b{color:#dc2626}
+  @keyframes pop{
+    from{transform:translate(-50%,-50%) scale(.85); opacity:0}
+    to  {transform:translate(-50%,-50%) scale(1);    opacity:1}
+  }
+
+  .legend{
+    display:flex; gap:18px; color:var(--ink-2); font-size:13px;
+    background:#fff; border:1px solid var(--line); border-radius:999px;
+    padding:8px 16px; box-shadow: var(--shadow-1);
+  }
+  .legend span{display:inline-flex; align-items:center; gap:8px; font-weight:500}
+  .dot{width:12px;height:12px;border-radius:50%}
+  .dot.r{background:var(--robot-2); box-shadow:0 0 0 3px #c7ceff}
+  .dot.c{background:var(--gold-2); box-shadow:0 0 0 3px #ffe9c0}
+  .dot.o{background:#8b97bc; box-shadow:0 0 0 3px #d6dceb}
+
+  .infoBar{
+    display:flex; gap:14px; flex-wrap:wrap; align-items:center; justify-content:center;
+    color:var(--ink-2); font-size:13px;
+  }
+  .chip{
+    display:inline-flex; align-items:center; gap:6px;
+    background:#fff; border:1px solid var(--line);
+    padding:6px 12px; border-radius:999px; font-size:12.5px;
+    box-shadow: var(--shadow-1);
+  }
+  .chip b{color:var(--ink)}
+  .pill{
+    padding:7px 14px; border-radius:999px; font-size:13px; font-weight:600;
+    background:#eef2ff; color: var(--primary); border:1px solid #dde3ff;
+  }
+  .pill.green{background:#dcfce7; color:#166534; border-color:#bbf7d0}
+  .pill.red{background:#fee2e2; color:#991b1b; border-color:#fecaca}
+  .pill.amber{background:#fef3c7; color:#92400e; border-color:#fde68a}
+
+  /* ---- PROGRAM ---- */
+  .progGrid{
+    flex:1; display:grid; grid-template-rows: auto 1fr; gap:14px; min-height:0;
+  }
+  .zone{
+    background:#f7f9ff;
+    border:1.5px dashed var(--line-2);
+    border-radius:16px;
+    padding:14px;
+    display:flex; flex-direction:column; gap:10px;
+    min-height: 140px;
+    transition: background .18s ease, border-color .18s ease;
+  }
+  .zone .zoneHead{
+    display:flex; justify-content:space-between; align-items:center;
+    font-size:13px; font-weight:700; color:var(--ink-2);
+    letter-spacing:.3px;
+  }
+  .zone .zoneHead .counter{font-size:12px; color:var(--muted); font-weight:500}
+  .zone .row{
+    display:flex; flex-wrap:wrap; gap:10px; min-height:84px; flex:1;
+    align-content:flex-start;
+  }
+  .zone .footHint{font-size:12px; color:var(--muted)}
+  .zone.over{ background:#eef2ff; border-color: var(--primary); }
+  .program.zone{ background:#fffaf0; border-color:#fde6b6 }
+  .program.zone .row{
+    background:
+      repeating-linear-gradient(90deg, #ffffff 0 14px, #fff7e6 14px 28px);
+    border-radius:10px; padding:10px; min-height:84px;
+  }
+  .program.zone.over{ background:#fff3d6; border-color:var(--warn) }
+
+  .card{
+    user-select:none;
+    background:#fff;
+    border:1px solid var(--line-2);
+    border-radius:12px;
+    padding:9px 12px;
+    font-size:13.5px; color:var(--ink);
+    display:inline-flex; align-items:center; gap:8px;
+    cursor:grab;
+    box-shadow: var(--shadow-1);
+    transition: transform .12s ease, box-shadow .12s ease, opacity .2s;
+    font-weight:600;
+  }
+  .card:hover{ transform: translateY(-2px); box-shadow: var(--shadow-2) }
+  .card:active{ cursor:grabbing }
+  .card.dragging{ opacity:.4 }
+  .card.running{
+    outline:3px solid var(--primary);
+    outline-offset:1px;
+    box-shadow: 0 0 0 5px #c7ceff;
+    transform: translateY(-2px);
+  }
+  .card .ico{
+    width:26px; height:26px; display:grid; place-items:center; border-radius:8px;
+    font-weight:800; font-size:14px;
+    color:#fff;
+  }
+  .card.fwd .ico{ background:linear-gradient(180deg,#34d399,#16a34a) }
+  .card.bwd .ico{ background:linear-gradient(180deg,#fbbf24,#d97706) }
+  .card.left .ico{ background:linear-gradient(180deg,#60a5fa,#3b82f6) }
+  .card.right .ico{ background:linear-gradient(180deg,#c084fc,#9333ea) }
+
+  footer{ color:#8b97bcaa; text-align:center; padding:6px 0 14px; font-size:12px }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="logo">🤖</div>
+    <div>
+      <h1>คนไม่ใช่หุ่นยนต์</h1>
+      <div class="sub">เขียนคำสั่ง · เก็บเหรียญ · ใช้การ์ดให้ครบทุกใบ</div>
+    </div>
+  </div>
+  <div class="spacer"></div>
+  <div class="controls">
+    <div class="seg" id="difficulty" title="ระดับความยาก">
+      <button data-d="easy" class="active">ง่าย</button>
+      <button data-d="medium">กลาง</button>
+      <button data-d="hard">ยาก</button>
+    </div>
+    <button id="reset" class="btn">↺ ล้างคำสั่ง</button>
+    <button id="newGame" class="btn">🎲 สุ่มด่านใหม่</button>
+    <button id="run" class="btn success">▶ รันคำสั่ง</button>
+  </div>
+</header>
+
+<main>
+  <!-- LEFT: MAP -->
+  <section class="panel">
+    <h2>แผนที่ 5×5</h2>
+    <div class="mapWrap">
+      <div class="board" id="board">
+        <div class="grid" id="grid"></div>
+        <div class="robot" id="robot">
+          <div class="shadow"></div>
+          <div class="beam"></div>
+          <div class="wheel fl"></div><div class="wheel fr"></div>
+          <div class="wheel bl"></div><div class="wheel br"></div>
+          <div class="body"></div>
+          <div class="nose"></div>
+          <div class="headlight l"></div><div class="headlight r"></div>
+          <div class="windshield"></div>
+          <div class="stripe"></div>
+          <div class="spoiler"></div>
+          <div class="taillight l"></div><div class="taillight r"></div>
+          <div class="exhaust"></div>
+          <svg class="arrow" viewBox="0 0 100 86" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <defs>
+              <linearGradient id="goldGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%"   stop-color="#fff6c2"/>
+                <stop offset="35%"  stop-color="#ffd866"/>
+                <stop offset="75%"  stop-color="#f59e0b"/>
+                <stop offset="100%" stop-color="#b45309"/>
+              </linearGradient>
+              <linearGradient id="goldHi" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%"   stop-color="#ffffffee"/>
+                <stop offset="100%" stop-color="#ffffff00"/>
+              </linearGradient>
+            </defs>
+            <!-- dark outline -->
+            <polygon points="50,4 94,80 6,80"
+              fill="#1a223f" stroke="#1a223f" stroke-width="8" stroke-linejoin="round"/>
+            <!-- white edge highlight -->
+            <polygon points="50,8 92,78 8,78"
+              fill="none" stroke="#ffffff" stroke-width="3" stroke-linejoin="round"/>
+            <!-- gold fill -->
+            <polygon points="50,12 88,76 12,76"
+              fill="url(#goldGrad)" stroke="#a36b0c" stroke-width="1.2" stroke-linejoin="round"/>
+            <!-- inner sheen -->
+            <polygon points="50,18 64,46 36,46"
+              fill="url(#goldHi)" opacity=".85"/>
+          </svg>
+        </div>
+      </div>
+      <div class="legend">
+        <span><i class="dot r"></i> หุ่นยนต์</span>
+        <span><i class="dot c"></i> เหรียญ</span>
+        <span><i class="dot o"></i> สิ่งกีดขวาง</span>
+      </div>
+      <div class="infoBar">
+        <span class="chip">เริ่มที่ <b id="startInfo">-</b></span>
+        <span class="chip">หันไป <b id="faceInfo">-</b></span>
+        <span class="chip">เหรียญที่ <b id="coinInfo">-</b></span>
+        <span class="pill" id="statePill">พร้อมเล่น</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- RIGHT: PROGRAM -->
+  <section class="panel">
+    <h2>หน้าจอเขียนคำสั่ง</h2>
+    <div class="progGrid">
+      <div class="zone palette" id="palette">
+        <div class="zoneHead">
+          <span>📦 การ์ดที่สุ่มได้</span>
+          <span class="counter">เหลือ <span id="paletteCount">0</span> ใบ</span>
+        </div>
+        <div class="row" id="paletteRow"></div>
+        <div class="footHint">ลากการ์ดลงไปยังช่อง "ลำดับคำสั่ง" ด้านล่าง · ต้องใช้ครบทุกใบ · คลิกที่การ์ดเพื่อเพิ่มเร็ว</div>
+      </div>
+      <div class="zone program" id="program">
+        <div class="zoneHead">
+          <span>📝 ลำดับคำสั่ง</span>
+          <span class="counter">วาง <span id="progCount">0</span>/<span id="progTotal">0</span> ใบ</span>
+        </div>
+        <div class="row" id="programRow"></div>
+        <div class="footHint">ลำดับนี้คือลำดับที่หุ่นยนต์จะทำจริงเมื่อกด ▶ รันคำสั่ง · ลากเพื่อจัดเรียง · คลิกเพื่อนำออก</div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>คนไม่ใช่หุ่นยนต์ที่ต้องทนตากแดดทั้งวัน · เกมฝึก Computational Thinking</footer>
+
+<script>
+/* ============== STATE ============== */
+const GRID = 5;
+const DIRS = ['N','E','S','W'];
+const DIR_VEC = { N:[0,-1], E:[1,0], S:[0,1], W:[-1,0] };
+const DIR_DEG = { N:0, E:90, S:180, W:270 };
+const DIR_TH  = { N:'เหนือ ↑', E:'ตะวันออก →', S:'ใต้ ↓', W:'ตะวันตก ←' };
+
+let state = {
+  difficulty: 'easy',
+  robotStart: {x:0,y:0,dir:'N'},
+  coin: {x:0,y:0},
+  obstacles: [],
+  palette: [],
+  program: [],
+  running: false,
+  cellPx: 110,
+};
+
+/* ============== UTIL ============== */
+const $ = sel => document.querySelector(sel);
+const $$ = sel => Array.from(document.querySelectorAll(sel));
+const rnd = (a,b) => Math.floor(Math.random()*(b-a+1))+a;
+const choice = arr => arr[Math.floor(Math.random()*arr.length)];
+const uid = (()=>{ let n=0; return ()=> 'c'+(++n); })();
+const sleep = ms => new Promise(r=>setTimeout(r,ms));
+const cellLabel = (x,y) => `(${x+1},${y+1})`;
+
+/* ============== RESPONSIVE CELL SIZE ============== */
+function computeCellSize(){
+  const panel = $('#board')?.parentElement;
+  if (!panel) return;
+  // try to use available height in left panel minus legend & info bar
+  const wrap = $('.mapWrap');
+  const wrapRect = wrap.getBoundingClientRect();
+  const availH = wrapRect.height - 110;  // reserve for legend + info
+  const availW = wrapRect.width;
+  let size = Math.floor(Math.min(availW, availH) / GRID);
+  size = Math.max(80, Math.min(150, size));
+  document.documentElement.style.setProperty('--cell', size+'px');
+  state.cellPx = size;
+}
+
+/* ============== GENERATE LEVEL ============== */
+function genLevel(){
+  const diff = state.difficulty;
+  const cardCount = diff==='easy' ? rnd(4,5) : diff==='medium' ? rnd(6,8) : rnd(9,12);
+  const numObstacles = diff==='hard' ? rnd(2,4) : 0;
+
+  // Try many random configurations; for each one, run a DFS solver
+  // that will definitively find a valid program if one exists.
+  for (let attempt = 0; attempt < 300; attempt++){
+    const robot = {x: rnd(0,GRID-1), y: rnd(0,GRID-1), dir: choice(DIRS)};
+
+    const obstacles = [];
+    const taken = new Set([`${robot.x},${robot.y}`]);
+    while (obstacles.length < numObstacles){
+      const o = {x: rnd(0,GRID-1), y: rnd(0,GRID-1)};
+      const k = `${o.x},${o.y}`;
+      if (!taken.has(k)){ obstacles.push(o); taken.add(k); }
+    }
+
+    let coin;
+    let tries = 0;
+    do {
+      coin = {x: rnd(0,GRID-1), y: rnd(0,GRID-1)};
+      tries++;
+    } while ((coin.x===robot.x && coin.y===robot.y ||
+              obstacles.some(o=>o.x===coin.x && o.y===coin.y)) && tries<50);
+
+    const program = findProgram(robot, coin, obstacles, cardCount);
+    if (program){
+      state.robotStart = robot;
+      state.coin = coin;
+      state.obstacles = obstacles;
+      state.palette = shuffle(program.map(c => ({...c, id: uid()})));
+      state.program = [];
+      state.running = false;
+      return;
+    }
+  }
+
+  // Extreme fallback: random walk and let coin = walk endpoint (always solvable)
+  const robot = {x: rnd(0,GRID-1), y: rnd(0,GRID-1), dir: choice(DIRS)};
+  const program = randomWalk(robot, [], cardCount);
+  const end = simulate(robot, program, []);
+  state.robotStart = robot;
+  state.coin = end && (end.x!==robot.x||end.y!==robot.y)
+    ? end
+    : {x:(robot.x+1)%GRID, y:robot.y};
+  state.obstacles = [];
+  state.palette = shuffle(program.map(c => ({...c, id: uid()})));
+  state.program = [];
+  state.running = false;
+}
+
+function shuffle(a){
+  const arr=[...a];
+  for(let i=arr.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [arr[i],arr[j]]=[arr[j],arr[i]]; }
+  return arr;
+}
+function shuffleInPlace(a){
+  for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; }
+}
+
+/* DFS solver — finds a sequence of exactly `n` commands taking robot to coin
+   without going OOB or hitting an obstacle. Memoizes (x,y,dir,remaining)
+   states known to have no solution, so it runs in O(states × branching). */
+function findProgram(robot, coin, obstacles, n){
+  const obsSet = new Set(obstacles.map(o=>`${o.x},${o.y}`));
+  const failed = new Set();
+
+  function dfs(x, y, dir, remaining){
+    if (remaining === 0){
+      return (x===coin.x && y===coin.y) ? [] : null;
+    }
+    const key = `${x},${y},${dir},${remaining}`;
+    if (failed.has(key)) return null;
+
+    const options = [
+      {type:'turn', dir:'L'},
+      {type:'turn', dir:'R'},
+    ];
+    for (let s=1; s<=3; s++){
+      if (canStep(x,y,dir,s,+1,obsSet)) options.push({type:'move', dir:'F', n:s});
+      if (canStep(x,y,dir,s,-1,obsSet)) options.push({type:'move', dir:'B', n:s});
+    }
+    shuffleInPlace(options);
+
+    for (const opt of options){
+      let nx=x, ny=y, ndir=dir;
+      if (opt.type === 'turn') ndir = rotate(dir, opt.dir);
+      else { [nx,ny] = applyMove(x,y,dir,opt); }
+
+      const sub = dfs(nx, ny, ndir, remaining-1);
+      if (sub !== null) return [opt, ...sub];
+    }
+
+    failed.add(key);
+    return null;
+  }
+
+  return dfs(robot.x, robot.y, robot.dir, n);
+}
+
+/* Random walk of exactly n steps, never going OOB or hitting obstacles */
+function randomWalk(robot, obstacles, n){
+  const obsSet = new Set(obstacles.map(o=>`${o.x},${o.y}`));
+  let {x,y,dir} = robot;
+  const cmds = [];
+  for (let i=0; i<n; i++){
+    const options = [
+      {type:'turn', dir:'L'},
+      {type:'turn', dir:'R'},
+    ];
+    for (let s=1; s<=3; s++){
+      if (canStep(x,y,dir,s,+1,obsSet)) options.push({type:'move', dir:'F', n:s});
+      if (canStep(x,y,dir,s,-1,obsSet)) options.push({type:'move', dir:'B', n:s});
+    }
+    const pick = choice(options);
+    cmds.push(pick);
+    if (pick.type==='turn') dir = rotate(dir, pick.dir);
+    else { const [nx,ny] = applyMove(x,y,dir,pick); x=nx; y=ny; }
+  }
+  return cmds;
+}
+
+function simulate(robot, program, obstacles){
+  const obsSet = new Set(obstacles.map(o=>`${o.x},${o.y}`));
+  let {x,y,dir} = robot;
+  for (const cmd of program){
+    if (cmd.type==='turn') dir = rotate(dir, cmd.dir);
+    else {
+      const sign = cmd.dir==='F'?1:-1;
+      const [dx,dy] = DIR_VEC[dir];
+      for (let s=1; s<=cmd.n; s++){
+        x += dx*sign; y += dy*sign;
+        if (x<0||y<0||x>=GRID||y>=GRID) return null;
+        if (obsSet.has(`${x},${y}`)) return null;
+      }
+    }
+  }
+  return {x,y};
+}
+
+function canStep(x,y,dir,n,sign,obsSet){
+  const [dx,dy] = DIR_VEC[dir];
+  for (let s=1;s<=n;s++){
+    const nx = x + dx*s*sign;
+    const ny = y + dy*s*sign;
+    if (nx<0||ny<0||nx>=GRID||ny>=GRID) return false;
+    if (obsSet.has(`${nx},${ny}`)) return false;
+  }
+  return true;
+}
+function applyMove(x,y,dir,move){
+  const [dx,dy] = DIR_VEC[dir];
+  const sign = move.dir==='F'?1:-1;
+  return [x+dx*move.n*sign, y+dy*move.n*sign];
+}
+function rotate(dir, lr){
+  const i = DIRS.indexOf(dir);
+  return DIRS[(i + (lr==='L'? 3:1)) % 4];
+}
+
+/* ============== RENDER ============== */
+function render(){
+  computeCellSize();
+  renderGrid();
+  renderRobot(state.robotStart.x, state.robotStart.y, state.robotStart.dir, false);
+  renderPalette();
+  renderProgram();
+  $('#startInfo').textContent = cellLabel(state.robotStart.x, state.robotStart.y);
+  $('#faceInfo').textContent = DIR_TH[state.robotStart.dir];
+  $('#coinInfo').textContent = cellLabel(state.coin.x, state.coin.y);
+  $('#progTotal').textContent = state.palette.length + state.program.length;
+  updateCounts();
+  setPill('พร้อมเล่น','');
+  clearToast();
+}
+
+function renderGrid(){
+  const grid = $('#grid');
+  grid.innerHTML = '';
+  document.documentElement.style.setProperty('--grid', GRID);
+  for (let y=0;y<GRID;y++){
+    for (let x=0;x<GRID;x++){
+      const c = document.createElement('div');
+      c.className = 'cell' + (((x+y)%2)?' alt':'');
+      const coord = document.createElement('span');
+      coord.className='coord';
+      coord.textContent = `${x+1},${y+1}`;
+      c.appendChild(coord);
+      if (state.obstacles.some(o=>o.x===x&&o.y===y)){
+        const o = document.createElement('div'); o.className='obstacle'; c.appendChild(o);
+      }
+      if (state.coin.x===x && state.coin.y===y){
+        const co = document.createElement('div'); co.className='coin'; co.id='coinEl';
+        c.appendChild(co);
+      }
+      grid.appendChild(c);
+    }
+  }
+}
+
+function renderRobot(x,y,dir,walking){
+  const r = $('#robot');
+  const px = state.cellPx;
+  const size = px * 0.78;
+  r.style.width = size+'px';
+  r.style.height = size+'px';
+  // grid is inset 8px from board, account for that
+  const offset = (px - size) / 2 + 8;
+  r.style.transform = `translate(${x*px + offset}px, ${y*px + offset}px) rotate(${DIR_DEG[dir]}deg)`;
+  r.classList.toggle('walking', !!walking);
+}
+
+function renderPalette(){
+  const row = $('#paletteRow');
+  row.innerHTML = '';
+  state.palette.forEach(card => row.appendChild(buildCardEl(card, 'palette')));
+  $('#paletteCount').textContent = state.palette.length;
+}
+function renderProgram(){
+  const row = $('#programRow');
+  row.innerHTML = '';
+  state.program.forEach(card => row.appendChild(buildCardEl(card, 'program')));
+  updateCounts();
+}
+function updateCounts(){
+  $('#paletteCount').textContent = state.palette.length;
+  $('#progCount').textContent = state.program.length;
+}
+
+function buildCardEl(card, from){
+  const el = document.createElement('div');
+  el.className = 'card ' + classOf(card);
+  el.draggable = true;
+  el.dataset.id = card.id;
+  el.dataset.from = from;
+  el.innerHTML = `<span class="ico">${iconOf(card)}</span><span>${labelOf(card)}</span>`;
+  el.addEventListener('dragstart', e=>{
+    if (state.running){ e.preventDefault(); return; }
+    el.classList.add('dragging');
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', JSON.stringify({id:card.id, from}));
+  });
+  el.addEventListener('dragend', ()=> el.classList.remove('dragging'));
+  el.addEventListener('click', ()=>{
+    if (state.running) return;
+    if (from === 'palette'){
+      const idx = state.palette.findIndex(c=>c.id===card.id);
+      if (idx>-1){ state.program.push(state.palette.splice(idx,1)[0]); renderPalette(); renderProgram(); }
+    } else {
+      const idx = state.program.findIndex(c=>c.id===card.id);
+      if (idx>-1){ state.palette.push(state.program.splice(idx,1)[0]); renderPalette(); renderProgram(); }
+    }
+  });
+  return el;
+}
+
+function classOf(c){
+  if (c.type==='turn') return c.dir==='L'?'left':'right';
+  return c.dir==='F'?'fwd':'bwd';
+}
+function iconOf(c){
+  if (c.type==='turn') return c.dir==='L'?'↺':'↻';
+  return c.dir==='F'?'↑':'↓';
+}
+function labelOf(c){
+  if (c.type==='turn') return c.dir==='L'?'หันซ้าย':'หันขวา';
+  return (c.dir==='F'?'เดินหน้า ':'ถอยหลัง ') + c.n + ' ช่อง';
+}
+
+/* ============== DRAG ZONES ============== */
+function wireZones(){
+  [['#program','program'], ['#palette','palette']].forEach(([sel, kind])=>{
+    const z = $(sel);
+    const row = z.querySelector('.row');
+    [z,row].forEach(node=>{
+      node.addEventListener('dragover', e=>{ e.preventDefault(); z.classList.add('over'); });
+      node.addEventListener('dragleave', e=>{
+        if (!z.contains(e.relatedTarget)) z.classList.remove('over');
+      });
+      node.addEventListener('drop', e=>{
+        e.preventDefault(); z.classList.remove('over');
+        const data = JSON.parse(e.dataTransfer.getData('text/plain') || '{}');
+        if (!data.id) return;
+        moveCard(data.id, data.from, kind, e, row);
+      });
+    });
+  });
+}
+function moveCard(id, from, to, e, row){
+  if (from === to){
+    if (to==='program'){
+      const idx = state.program.findIndex(c=>c.id===id);
+      if (idx<0) return;
+      const [card] = state.program.splice(idx,1);
+      const insertAt = findInsertIndex(row, e.clientX, e.clientY, state.program);
+      state.program.splice(insertAt, 0, card);
+      renderProgram();
+    }
+    return;
+  }
+  if (from==='palette' && to==='program'){
+    const idx = state.palette.findIndex(c=>c.id===id);
+    if (idx<0) return;
+    const [card] = state.palette.splice(idx,1);
+    const insertAt = findInsertIndex(row, e.clientX, e.clientY, state.program);
+    state.program.splice(insertAt, 0, card);
+  } else if (from==='program' && to==='palette'){
+    const idx = state.program.findIndex(c=>c.id===id);
+    if (idx<0) return;
+    state.palette.push(state.program.splice(idx,1)[0]);
+  }
+  renderPalette(); renderProgram();
+}
+function findInsertIndex(row, mouseX, mouseY, list){
+  const children = Array.from(row.children);
+  for (let i=0;i<children.length;i++){
+    const rect = children[i].getBoundingClientRect();
+    if (mouseY < rect.top + rect.height/2 ||
+       (mouseY < rect.bottom && mouseX < rect.left + rect.width/2)){
+      return i;
+    }
+  }
+  return list.length;
+}
+
+/* ============== RUN ============== */
+async function run(){
+  if (state.running) return;
+  if (state.palette.length>0){
+    setPill('ต้องใช้การ์ดให้ครบทุกใบ!', 'amber');
+    flashPalette();
+    return;
+  }
+  if (state.program.length===0){
+    setPill('ยังไม่ได้วางคำสั่ง', 'red');
+    return;
+  }
+
+  state.running = true;
+  setPill('กำลังรัน...', '');
+  clearToast();
+
+  let {x,y,dir} = state.robotStart;
+  renderRobot(x,y,dir,false);
+  await sleep(150);
+
+  const obsSet = new Set(state.obstacles.map(o=>`${o.x},${o.y}`));
+
+  for (let i=0;i<state.program.length;i++){
+    const card = state.program[i];
+    highlightCard(card.id, true);
+
+    if (card.type === 'turn'){
+      dir = rotate(dir, card.dir);
+      renderRobot(x,y,dir,false);
+      await sleep(380);
+    } else {
+      const sign = card.dir==='F'?1:-1;
+      const [dx,dy] = DIR_VEC[dir];
+      for (let step=1; step<=card.n; step++){
+        x += dx*sign; y += dy*sign;
+        spawnTrail(x,y);
+        renderRobot(x,y,dir,true);
+        await sleep(300);
+
+        if (x<0||y<0||x>=GRID||y>=GRID){
+          highlightCard(card.id, false);
+          await sleep(150);
+          showToast('แพ้! 💥', 'หุ่นยนต์ตกขอบกระดาน', 'lose');
+          setPill('ตกขอบ ลองใหม่', 'red');
+          state.running = false;
+          return;
+        }
+        if (obsSet.has(`${x},${y}`)){
+          highlightCard(card.id, false);
+          showToast('แพ้! 🧱', 'ชนสิ่งกีดขวาง', 'lose');
+          setPill('ชนกำแพง ลองใหม่', 'red');
+          renderRobot(x,y,dir,false);
+          state.running = false;
+          return;
+        }
+      }
+      renderRobot(x,y,dir,false);
+    }
+    highlightCard(card.id, false);
+    await sleep(120);
+  }
+
+  const won = (x===state.coin.x && y===state.coin.y);
+  if (won){
+    showToast('ชนะ! 🏆', 'หุ่นยนต์เก็บเหรียญสำเร็จ', 'win');
+    setPill('สำเร็จ', 'green');
+    celebrate();
+  } else {
+    showToast('แพ้ 😿', `ใช้คำสั่งครบแต่ไม่ถึงเหรียญ (จบที่ ${cellLabel(x,y)})`, 'lose');
+    setPill('ไม่ถึงเป้า ลองใหม่', 'red');
+  }
+  state.running = false;
+}
+
+function highlightCard(id, on){
+  const el = document.querySelector(`#programRow .card[data-id="${id}"]`);
+  if (el) el.classList.toggle('running', on);
+}
+function flashPalette(){
+  const p = $('#palette');
+  p.animate(
+    [{boxShadow:'0 0 0 0 #f59e0b00'},{boxShadow:'0 0 0 8px #f59e0b66'},{boxShadow:'0 0 0 0 #f59e0b00'}],
+    {duration:600, iterations:2}
+  );
+}
+function setPill(text, kind){
+  const p = $('#statePill');
+  p.textContent = text;
+  p.className = 'pill' + (kind?(' '+kind):'');
+}
+function showToast(title, msg, kind){
+  clearToast();
+  const t = document.createElement('div');
+  t.className = 'toast ' + (kind||'');
+  t.innerHTML = `<b>${title}</b>${msg}`;
+  t.id = 'toast';
+  $('#board').appendChild(t);
+}
+function clearToast(){ const t = $('#toast'); if (t) t.remove(); }
+function spawnTrail(x,y){
+  const t = document.createElement('div');
+  t.className='trail';
+  const px = state.cellPx;
+  t.style.left = (x*px + px/2 - 7 + 8) + 'px';
+  t.style.top  = (y*px + px/2 - 7 + 8) + 'px';
+  $('#board').appendChild(t);
+  setTimeout(()=>t.remove(), 1000);
+}
+function celebrate(){
+  const colors = ['#ffd24a','#34d399','#60a5fa','#a78bfa','#fb7185','#f472b6'];
+  const px = state.cellPx;
+  const cx = state.coin.x*px + px/2 + 8;
+  const cy = state.coin.y*px + px/2 + 8;
+  for (let i=0;i<48;i++){
+    const c = document.createElement('div');
+    c.style.cssText = `
+      position:absolute; width:10px; height:16px;
+      left:${cx}px; top:${cy}px;
+      background:${colors[i%colors.length]};
+      border-radius:2px;
+      transform: translate(-50%,-50%);
+      pointer-events:none;
+    `;
+    $('#board').appendChild(c);
+    const angle = Math.random()*Math.PI*2;
+    const dist = 60 + Math.random()*180;
+    c.animate(
+      [{transform:`translate(-50%,-50%) rotate(0deg)`, opacity:1},
+       {transform:`translate(${Math.cos(angle)*dist-50}%, ${Math.sin(angle)*dist-50}%) rotate(${Math.random()*720-360}deg)`, opacity:0}],
+      {duration: 1000+Math.random()*600, easing:'cubic-bezier(.2,.6,.3,1)'}
+    ).onfinish = ()=> c.remove();
+  }
+}
+
+/* ============== WIRE UI ============== */
+function wireUI(){
+  $$('#difficulty button').forEach(b=>{
+    b.addEventListener('click', ()=>{
+      $$('#difficulty button').forEach(x=>x.classList.remove('active'));
+      b.classList.add('active');
+      state.difficulty = b.dataset.d;
+      newGame();
+    });
+  });
+  $('#newGame').addEventListener('click', newGame);
+  $('#reset').addEventListener('click', ()=>{
+    if (state.running) return;
+    state.palette = state.palette.concat(state.program);
+    state.program = [];
+    renderPalette(); renderProgram();
+    renderRobot(state.robotStart.x, state.robotStart.y, state.robotStart.dir, false);
+    setPill('พร้อมเล่น','');
+    clearToast();
+  });
+  $('#run').addEventListener('click', run);
+  let rt;
+  window.addEventListener('resize', ()=>{
+    clearTimeout(rt);
+    rt = setTimeout(()=>{
+      computeCellSize();
+      renderRobot(state.robotStart.x, state.robotStart.y, state.robotStart.dir, false);
+    }, 80);
+  });
+}
+
+function newGame(){
+  if (state.running) return;
+  genLevel();
+  render();
+}
+
+/* ============== INIT ============== */
+wireZones();
+wireUI();
+newGame();
+// Recompute after layout settles
+requestAnimationFrame(()=>{ computeCellSize(); renderRobot(state.robotStart.x, state.robotStart.y, state.robotStart.dir, false); });
+</script>
+</body>
+</html>
